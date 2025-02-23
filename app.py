@@ -94,7 +94,7 @@ def convert_to_pdf(file_path, output_path):
 # ============================================================ model ============================================================ 
 
 
-data = pd.read_csv(os.path.join("static","Data", "Training.csv"))
+data = pd.read_csv(os.path.join("E:\\Hackathon\\AHMS\\static\\Data\\Training.csv"))
 df = pd.DataFrame(data)
 cols = df.columns
 cols = cols[:-1]
@@ -125,7 +125,7 @@ def predict(symptom):
 
     return predicted_disease, confidence_score
 
-with open('static/Data/Testing.csv', newline='') as f:
+with open('E:\\Hackathon\\AHMS\\static\\Data\\Testing.csv', newline='') as f:
         reader = csv.reader(f)
         symptoms = next(reader)
         symptoms = symptoms[:len(symptoms)-1]
@@ -216,47 +216,66 @@ def logout():
 def book_appointment():
     if 'user_id' not in session:
         return redirect(url_for('login'))
-    username = None
     
+    # Fetch user details safely
     user = User.query.get(session['user_id'])
-    username = user.username
+    if not user:
+        flash("User not found. Please log in again.", "error")
+        return redirect(url_for('login'))
     
-    # Fetch distinct types of doctors from the database
-    doctor_types = db.session.query(User.type_of_doctor).distinct().all()
-    doctor_types = [doctor[0] for doctor in doctor_types]
+    username = user.username
+
+    # Fetch distinct types of doctors
+    doctor_types = [doctor[0] for doctor in db.session.query(User.type_of_doctor).distinct().all()]
 
     if request.method == 'POST':
-        name = request.form['name']
-        age = int(request.form['age'])
-        blood_group = request.form['blood_group']
-        time_slot = request.form['time_slot']
-        phone_number = request.form['phone_number']
-        email = request.form['email']
-        type_of_doctor = request.form['type_of_doctor']
+        try:
+            name = request.form.get('name')
+            age = request.form.get('age', type=int)
+            blood_group = request.form.get('blood_group')
+            time_slot = request.form.get('time_slot')
+            phone_number = request.form.get('phone_number')
+            email = request.form.get('email')
+            type_of_doctor = request.form.get('type_of_doctor')
 
-        appointment = Appointment(
-            name=name,
-            age=age,
-            blood_group=blood_group,
-            time_slot=time_slot,
-            phone_number=phone_number,
-            email=email,
-            type_of_doctor=type_of_doctor,
-            user=user
-        )
+            if not all([name, age, blood_group, time_slot, phone_number, email, type_of_doctor]):
+                flash("All fields are required.", "error")
+                return redirect(url_for('book_appointment'))
 
-        db.session.add(appointment)
-        db.session.commit()
+            appointment = Appointment(
+                name=name,
+                age=age,
+                blood_group=blood_group,
+                time_slot=time_slot,
+                phone_number=phone_number,
+                email=email,
+                type_of_doctor=type_of_doctor,
+                user=user
+            )
 
-        # Notify the doctor via email
-        doctor_email = User.query.filter_by(type_of_doctor=type_of_doctor).first().email
-        subject = 'New Appointment Request'
-        body = f'Hello Doctor,\n\nYou have a new appointment request. Please log in to the system to approve or reject it.'
-        send_mail(subject, doctor_email, body)
+            db.session.add(appointment)
+            db.session.commit()
 
-        return redirect(url_for('index'))
+            # Get doctor email, use a default email if no doctor found
+            doctor = User.query.filter_by(type_of_doctor=type_of_doctor).first()
+            doctor_email = doctor.email if doctor and doctor.email else "vasanthavasu8902@gmail.com"
 
-    return render_template('book-appointment.html',doctor_types=doctor_types,username=username)
+            subject = 'New Appointment Request'
+            body = f'Hello Doctor,\n\nYou have a new appointment request from {name}. Please log in to approve or reject it.'
+
+            send_mail(subject, doctor_email, body)
+
+            flash("Appointment booked successfully!", "success")
+            return redirect(url_for('index'))
+        
+        except Exception as e:
+            db.session.rollback()  # Rollback in case of database failure
+            flash(f"An error occurred: {str(e)}", "error")
+            return redirect(url_for('book_appointment'))
+
+    return render_template('book-appointment.html', doctor_types=doctor_types, username=username)
+
+
 
 @app.route('/approve-appointment/<int:appointment_id>')
 def approve_appointment(appointment_id):
