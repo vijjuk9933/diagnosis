@@ -91,7 +91,6 @@ def convert_to_pdf(file_path, output_path):
 
     pdfkit.from_string(content, output_path, {'title': 'PDF Conversion', 'footer-center': '[page]/[topage]'})
     
-# ============================================================ model ============================================================ 
 
 
 data = pd.read_csv(os.path.join("E:\\Hackathon\\AHMS\\static\\Data\\Training.csv"))
@@ -130,7 +129,6 @@ with open('E:\\Hackathon\\AHMS\\static\\Data\\Testing.csv', newline='') as f:
         symptoms = next(reader)
         symptoms = symptoms[:len(symptoms)-1]
         
-# ============================================================ routes ============================================================ 
 
 @app.route('/', methods=['GET', 'POST'])
 def index():
